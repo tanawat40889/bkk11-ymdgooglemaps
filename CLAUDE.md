@@ -1,0 +1,34 @@
+## Project context
+
+- Purpose: "YMD DB" PWA. Mobile-first lookup of YMD members and their Google Maps links, with favorites, notes, status filter and custom columns. Internal BKK11 team use. Login uses the BKK11-Tokan account.
+- Data sensitivity: rows are personal (nicknames, home locations, phones). Never commit real rows, exports, screenshots or sample data. `DEFAULT_PLACES` in `app.js` holds organization sites only.
+- Stack: static HTML, CSS and vanilla JS. No build, no `package.json`, no tests, no linter. Backend is Supabase (Auth, PostgREST `/rest/v1`, RPC) called with `fetch`.
+- Run: `python3 -m http.server 8765` from repo root (config in `.claude/launch.json`), open http://localhost:8765.
+- Deploy: no script. Static files; GitHub Pages assumed, verify before relying on it. Each shipped change: bump `CACHE` in `sw.js` (commit messages say "bump SW cache"), commit, push `main`.
+- Layout:
+  - `index.html`: lock screen (`#lockForm`), topbar tabs (รายชื่อ YMD / บันทึก), list sections, dialogs (`editDialog`, `colsDialog`, `filterDialog`), filter FAB.
+  - `app.js` (~1100 lines): all logic. Session refresh and logout, `api()` wrapper, `fetchAll()`, cards and render, swipe menu, editor, Google Maps link picker (`searchMembers`), custom columns, notes tab.
+  - `style.css`: CSS variables; status colors `--active`, `--visiting`, `--visited`, `--passive`.
+  - `sw.js`: network-first, cache `ymd-maps-v28`, offline fallback.
+  - `loader.js`: `BKKLoader` overlay. `manifest.json`, `icons/`.
+  - `db/link-members.sql`: RLS policy so signed-in users can set `bkk11_contacts.mt_co`. Run once in Supabase SQL editor.
+  - `db/drop-district.sql`: destructive, optional. Drops `district` and keeps backup table `ymd_district_backup` (RLS on, no policies).
+- Auth: same login as BKK11-Tokan. Session in localStorage, refreshed on 401 or near expiry. Access is checked via RPC `access_my`. DB RLS is the real enforcement; the client check only explains it.
+- Data model (as used by the app):
+  - `bkk11_contacts`: id, nickname, status, google_map, note, phone, mt_co, extra (custom column values).
+  - `bkk11_contact_columns`: custom column definitions, `sort`.
+  - `tokan`: member directory from the Tokan app. Read `khet_name` through the `mt_co` link.
+- Device-only state (localStorage, not synced): favorites `ymd_favorites`, visible columns `ymd_visible_cols`, notes and custom places `ymd_custom_places`, contact cache `ymd_places_cache` (offline fallback). Logout clears session and cache.
+- Decisions:
+  - No build or framework, so the app stays openable and cacheable as plain files.
+  - Khet is shown via the Tokan link instead of storing district text per row.
+  - Custom columns are shared with all users; visibility is per device.
+  - DB member columns use readable names (`given_name`, `family_name`, `division_name`, `khet_name`, `tambon_name`).
+- Conventions:
+  - Thai UI copy, English identifiers.
+  - CSP `<meta>` in `index.html`: `script-src` and `style-src` are `'self'` only, `connect-src` allows only the Supabase origin. Any new external origin or inline script needs a CSP change.
+- Status (2026-12-14): last commit `83fa250` (2026-11-25).
+- Open and known issues:
+  - Offline mode shows cached contacts, which can be stale.
+  - No README, no tests.
+- External services (names only): Supabase (Auth, PostgREST, RPC), BKK11-Tokan web app (linked by URL), Google Maps (plain links only, no API), maps.app.goo.gl short links, GitHub Pages.
